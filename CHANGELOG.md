@@ -24,14 +24,14 @@ the bench runs and the L-tier regression pass (release build on the bench toolch
   for another chip or layout = error 9 (no metadata written).
 - **V003 Flashing Interface V3:** in flash mode PD1 is left alone for ~2 s (plain SWD connect
   works), then SDI is disabled (`AFIO->PCFR1` SWCFG = 0b100, volatile) and the LED shows
-  double blink (waiting), 1 Hz (transfer since ERASE) or 5 Hz (error / parked). On the normal
-  boot path (valid app, every power-up) a SHORT 0.5 s window, then SDI off, one 50 ms flash, PD1
-  driven off and inherited by the app as its status LED (Christopher, 22 Nov 2026: SDI only at
-  boot-up, PD1 = status LED, no bricked modules). After an OTA the app starts with SDI already off
-  (SWD then needs a power cycle; kept as built). Size with it: 3608 B (agent-hq toolchain). Test builds: `-DBL_V3_OFF` keeps the old
+  double blink (waiting), 1 Hz (transfer since ERASE) or 5 Hz (error / parked). The normal
+  boot path (valid app) does NOT touch SDI or PD1 (Christopher, 22 Nov 2026: stage-1 has no rollback;
+  each APP turns SDI off itself ~2 s after start-up when it drives PD1 as its status LED - rule in Ecosystem
+  `bootloader-update.md` section 3). After an OTA the app starts with SDI already off (stage-1 sat in flash mode past
+  the window); SWD then needs a power cycle (kept as built). Test builds: `-DBL_V3_OFF` keeps the old
   LED and never disables SDI (the regression scripts read flash over SWD in flash mode).
 - `mk_full.py` writes the type word into the metadata (from the app header; X035 0x07).
-- Bench 22 Nov 2026 (Pi4RFID, Buzzer on bus A, `bench_dev22_validboot.py`): 11/11 PASS - test stage-1 installed over I2C, app back after the OTA, 5 cold boots via the PicoHub bus-A rail cut each brought the app back through the short window, 0xB0 parks, BOOT returns, released 1.2.0 restored over I2C. SWD-side proof (attach inside the 0.5 s window, `minichlink -u`) not yet run: no module on that LinkE.
+- A valid-boot window variant (0.5 s, then SDI off in stage-1) was built and bench-run 22 Nov (`bench_dev22_validboot.py` 11/11: I2C install, 5 cold boots, I2C restore) and then reverted by decision; the script stays as a generic stage-1 install/cold-boot/restore check.
 - Bench 20 Nov 2026 (cellar rig, bench toolchain; main 1.2.0 / X035 1.0.0 rebuild byte-identical; release sizes V003 3504 B, X035 3672 B): identity 10/10, self-update 8/8, X035 8/8 PASS (`firmware/tools/bench/`). V3: SWD works while an app runs, fails after the window in flash mode, attaches inside the window after a power cut. Found: after an OTA (stage-1 sat in flash mode > 2 s) the app is started with SDI already off, so SWD needs a power cycle until the next power-up. LED patterns not yet checked by eye; M/L-tier scripts not run (they need the LED Button on the clamp).
 - Size (agent-hq gcc 14.2, ch32fun 95030fd, not the release toolchain): V003 3516 B of 4096
   (+520 B on that toolchain's 2996 B baseline), X035 3680 B of 4096 (+280 B). Breaking: no
