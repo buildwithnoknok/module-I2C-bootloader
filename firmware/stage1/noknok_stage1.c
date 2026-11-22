@@ -846,23 +846,8 @@ int main(void)
 
     uint8_t app_unhealthy = 0;
     if (magic != BL_MAGIC_ENTER && app_is_valid()) {
-        if (app_attempts() < APP_MAX_ATTEMPTS) {
-#if defined(BL_SWD_WINDOW_VALID_TICKS)
-            /* Flashing Interface V3 on the normal boot path (DEV-22, decided
-             * 22 Nov 2026): a SHORT SWD window (PD1 untouched, SDI live, a plain
-             * SWD connect or `minichlink -u` catches it), then SDI off, one brief
-             * flash, PD1 left driven OFF for the app to use as its status LED. */
-            uint32_t t0 = SysTick->CNT;
-            while ((uint32_t)(SysTick->CNT - t0) < BL_SWD_WINDOW_VALID_TICKS);
-            bl_sdi_disable();
-            led_init();                   /* PD1 output, OFF                 */
-            led_set(1);
-            t0 = SysTick->CNT;
-            while ((uint32_t)(SysTick->CNT - t0) < BL_LED_SLOT_TICKS / 2);   /* 50 ms */
-            led_set(0);
-#endif
+        if (app_attempts() < APP_MAX_ATTEMPTS)
             jump_to_app();                /* never returns */
-        }
         /* Valid app, but it has crashed its way back here APP_MAX_ATTEMPTS
          * times without ever clearing the counter. Stop booting it: park in
          * flash mode and say why, so the host can push a good image. */

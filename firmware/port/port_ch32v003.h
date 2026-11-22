@@ -84,15 +84,9 @@ static inline void bl_led_set(uint8_t on)
  * works), then disables SDI (AFIO PCFR1 SWCFG = 0b100, volatile: SDI is back at
  * every power-up/reset) and drives the LED in per-state patterns.
  * The I2C slave runs from the first moment; only the LED waits for the window.
- * On the NORMAL BOOT path (valid app) the window is SHORT (BL_SWD_WINDOW_VALID_TICKS)
- * so products start fast; then SDI is disabled, PD1 gives one brief flash
- * ("booted") and is left driven OFF, and the app inherits PD1 as its status LED.
- * Christopher, 22 Nov 2026: SDI only at boot-up, PD1 = status LED while the
- * product runs, and above all no bricked module. Recovery paths that stay open:
- * the short window after every power-up, `minichlink -u` (power-cycle unbrick),
- * the full ~2 s window of a parked / invalid / 0xB0 module, and I2C OTA, which
- * never needs SWD. After an OTA the app starts with SDI already off (stage-1 sat
- * in flash mode past the window): SWD needs a power cycle then (kept as built).
+ * On the NORMAL BOOT path (valid app) stage-1 does NOT touch SDI or PD1: the
+ * app inherits SWD as today, and an app that wants the LED disables SDI itself.
+ * So a running product and every bench SWD tool keep working unchanged.
  *
  * Bench caveat: the regression scripts read flash over SWD while stage-1 sits in
  * flash mode (i2c_regress.sh, run_swd_tests.sh). After the window that fails
@@ -100,9 +94,6 @@ static inline void bl_led_set(uint8_t on)
  * never touched); the V3 behaviour itself is tested on the release build. */
 #if !defined(BL_V3_OFF)
 #define BL_SWD_WINDOW_TICKS 12000000U     /* 2 s at HCLK/8 = 6 MHz             */
-#ifndef BL_SWD_WINDOW_VALID_TICKS
-#define BL_SWD_WINDOW_VALID_TICKS 3000000U /* 0.5 s on a valid-app boot        */
-#endif
 #endif
 #define BL_LED_SLOT_TICKS   600000U       /* 100 ms pattern slot               */
 static inline void bl_sdi_disable(void)
