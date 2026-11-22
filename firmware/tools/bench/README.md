@@ -18,5 +18,6 @@ brain-Pico `tools/pico.py run`.
 | `bench_dev22_s1update.py` | Pico | DEV-22: stage-1 self-update over I2C 1.2.0 -> 1.3.0 -> 1.3.1 -> 1.3.0 with app re-push; type survives a 1.3.x self-update. 8/8 PASS. |
 | `bench_dev22_x035.py` | Pico | DEV-22/21: PicoHub X035 stage-1 1.0.0 -> 1.1.0 and app 0.4.0 over I2C, 0xB4 = 0x07 at the app and at 0x7E, then restores the released parts. 8/8 PASS. |
 | `bench_dev21_apps.py` | Pico | DEV-21: OTA the 0xB4 apps (Knob, LED Button, Display) and check 0xB1 + 0xB4 x100; `MODE = "old"` restores the released apps. |
+| `bench_dev22_validboot.py` | Pico | DEV-22: test stage-1 over I2C, then N cold boots via the PicoHub rail cut (valid-app window + SDI off must not stop the app), 0xB0 park/BOOT, released stage-1 restored over I2C. 22 Nov 2026: 11/11 PASS. |
 | `inspect_l2.py FULL.bin` | host | Dump a 16 KB layout-2 image: region starts, every `B007C0DE` metadata block, region ends. |
 | `find_stages.py FULL.bin S0_DIR S1_DIR` | host | Which stage-0 / stage-1 `.bin` is inside a known-good full image. |
