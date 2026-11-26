@@ -28,7 +28,10 @@ on the Pico. Read protection on the LED Button must be off.
 The runner **builds stage-0, stage-1 and the LED Button app from source** first (three stage-1
 versions PATCH 0 / 1 / 2 of whatever `S1_VERSION_*` says, e.g. 1.2.0 / 1.2.1 / 1.2.2; the
 full restore image is assembled by `mk_full.py`), so it tests what is checked out, not
-whatever binaries were lying around. Layout constants (app base `0x1400`) live in
+whatever binaries were lying around. **"Checked out" means the bench build dirs**
+(`~/dev/ch32fun/noknok_stage1`, `noknok_stage0/test`), not your git clone: before testing a
+branch, run `sh <clone>/firmware/stage0/test/sync_build_dirs.sh` (copies stage-1, the chip
+ports and these scripts from the clone, after a timestamped backup). Layout constants (app base `0x1400`) live in
 `mk_full.py`, `build_test_images.py`, `fake_app.ld`, `fake_stage1.ld` — keep them in step
 with `noknok_stage1.c` and the apps' `app.ld`.
 
