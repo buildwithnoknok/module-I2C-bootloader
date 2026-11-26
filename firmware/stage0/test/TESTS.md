@@ -23,6 +23,8 @@ with the LED Button on its I2C bus, a pull-up source on the bus (a legacy buzzer
 doubles as the "other module" for step 7), the bench files listed at the top of `regress_all.sh`
 on the Pico. Read protection on the LED Button must be off.
 
+**Bus A must carry the LED Button (26 Nov 2026, DEV-22):** the bench scripts (`bench_stage1.py`, `bench_conductor_stage1.py`, `bench_wrongfile.py`, `bench_state_merge.py`) use bus A of the Pico. If the LED Button sits on bus B, the first steps fail without a useful message. Either move it to bus A, or swap the bus A/B pins in the Pico's `settings.toml` for the run (back it up first and restore it afterwards). The preflight also needs `bench_*.py` and `keyboard_firmware.bin` pushed to the Pico (`./pico.py put`).
+
 **Pico files (updated 10 Nov 2026, DEV-231):** the compiled `noknok.mpy` / `module_flasher.mpy` that a brain image ships are accepted by the preflight; do NOT push the big `noknok.py` source next to them (CircuitPython loads the source first and the Pico runs out of memory: the 9 Nov 2026 run on the product brain failed 4 steps that way). `badapp_status.py` takes the I2C pins from the Pico's `settings.toml` (bus A, then bus B), else the old GP8/GP9 wiring. The restore image is built with the RELEASE stage-1 (patch 0), so the board ends the run on the published bootloader.
 
 The runner **builds stage-0, stage-1 and the LED Button app from source** first (three stage-1
