@@ -23,12 +23,17 @@ with the LED Button on its I2C bus, a pull-up source on the bus (a legacy buzzer
 doubles as the "other module" for step 7), the bench files listed at the top of `regress_all.sh`
 on the Pico. Read protection on the LED Button must be off.
 
+**Bus A must carry the LED Button (26 Nov 2026, DEV-22):** the bench scripts (`bench_stage1.py`, `bench_conductor_stage1.py`, `bench_wrongfile.py`, `bench_state_merge.py`) use bus A of the Pico. If the LED Button sits on bus B, the first steps fail without a useful message. Either move it to bus A, or swap the bus A/B pins in the Pico's `settings.toml` for the run (back it up first and restore it afterwards). The preflight also needs `bench_*.py` and `keyboard_firmware.bin` pushed to the Pico (`./pico.py put`).
+
 **Pico files (updated 10 Nov 2026, DEV-231):** the compiled `noknok.mpy` / `module_flasher.mpy` that a brain image ships are accepted by the preflight; do NOT push the big `noknok.py` source next to them (CircuitPython loads the source first and the Pico runs out of memory: the 9 Nov 2026 run on the product brain failed 4 steps that way). `badapp_status.py` takes the I2C pins from the Pico's `settings.toml` (bus A, then bus B), else the old GP8/GP9 wiring. The restore image is built with the RELEASE stage-1 (patch 0), so the board ends the run on the published bootloader.
 
 The runner **builds stage-0, stage-1 and the LED Button app from source** first (three stage-1
 versions PATCH 0 / 1 / 2 of whatever `S1_VERSION_*` says, e.g. 1.2.0 / 1.2.1 / 1.2.2; the
 full restore image is assembled by `mk_full.py`), so it tests what is checked out, not
-whatever binaries were lying around. Layout constants (app base `0x1400`) live in
+whatever binaries were lying around. **"Checked out" means the bench build dirs**
+(`~/dev/ch32fun/noknok_stage1`, `noknok_stage0/test`), not your git clone: before testing a
+branch, run `sh <clone>/firmware/stage0/test/sync_build_dirs.sh` (copies stage-1, the chip
+ports and these scripts from the clone, after a timestamped backup). Layout constants (app base `0x1400`) live in
 `mk_full.py`, `build_test_images.py`, `fake_app.ld`, `fake_stage1.ld` — keep them in step
 with `noknok_stage1.c` and the apps' `app.ld`.
 
