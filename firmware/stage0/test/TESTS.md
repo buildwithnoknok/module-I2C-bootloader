@@ -220,3 +220,22 @@ Rules for the X035 bench (from Sam and Bob, Oct 2026): flash with J1 on a 5 V so
 charger with a running contract (a halted chip made the charger latch off); a half-seated J8
 clamp can halt the X035; never connect a logic analyzer or scope ground clip to anything above
 5 V without a 10:1 probe; the electronic load XY-KZ35 trips at 35.5 W.
+
+---
+
+## Brain-driven stage-1 pass (plan V / plan X) - added 2 Dec 2026 (DEV-316 / DEV-317)
+
+`regress_all.sh` (L tier) drives the stage-1 update with the bench scripts' own bus object. It did **not** cover the brain's
+daily pass (`_stage1_pass`, T-MOD-005), which is how DEV-316 (the pass sent `0xB0` to bus A for a module on bus B)
+reached a real rig. A stage-1 release is therefore also gated by:
+
+**Plan V (V003, brain-driven):** rig with modules on bus A **and** bus B; served index 1.2.0; brain on the fixed code
+(0.56 / noknok.py 1.34+), verified on the device; a TEST index publishing the new V003 stage-1 only (not the served
+`firmware/index.json`); force the daily check due. Pass: every V003 module on both buses logs `[BL] ... OK (app ... restored)`,
+`0xB1` = new version, app version unchanged, `0xB4` x100 at the app = its type, no field alert, enumeration complete. Roll
+back to 1.2.0 (`bench_dev22_s1update.py` restore) and repeat once (2 passes).
+
+**Plan X (X035 / PicoHub, only if X035 1.1.0 is wanted at all):** SWD recovery ready BEFORE step 1, a person at the clamp.
+Same-version reinstall 1.0.0 -> 1.0.0 x5 first, then 1.0.0 -> 1.1.0 -> restore x5 per power topology, log J1 V/I. On any
+failure STOP, do not mass-erase before reading the option bytes and probing 0x09 / 0x7E / 0x7F. Pass: 10/10 installs, no
+read-protection change. Background: DEV-317.
