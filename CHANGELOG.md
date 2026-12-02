@@ -9,10 +9,12 @@ Stage-0 is frozen at manufacture; stage-1 is field-updatable (DEV-31). Versions 
 what `0xB1 GET_VERSION` at `0x7E` reports. There is no rollback: every stage-1 release is
 gated by `firmware/stage0/test/regress_all.sh`.
 
-## Stage-1 V003 1.3.0 + X035 1.1.0 - 2026-11-20 (DEV-22) - NOT RELEASED
+## Stage-1 V003 1.3.0 + X035 1.1.0 - 2026-11-20 (DEV-22) - RELEASED 2026-12-02 (v1.5.0)
 
-Source only on branch `dev-22-stage1-v3-id`; `firmware/bin/` and `index*.json` unchanged until
-the bench runs and the L-tier regression pass (release build on the bench toolchain).
+Released 2 Dec 2026 with v1.5.0 (Bob PASS 26 Nov, L-tier `regress_all.sh` 7/7). `firmware/bin/noknok_stage1.bin`
+(V003 1.3.0, 3504 B, crc32 cde28f51) and `noknok_stage1_x035.bin` (X035 1.1.0, 3672 B, crc32 e3aaf47c) are the
+bench-toolchain release builds that were tested; `index.json` / `index_x035.json` point at them, so brains offer
+the stage-1 self-update to the fleet from this commit on.
 
 - **`0xB4 GET_ID` (ADR-005)** at `0x7E`: next read = `[UID x8][TYPE][CRC8]`, the same 10 bytes
   as an app's 0x7F enumeration reply; latched in the ISR at STOP like `0xB1`/`0xB3`.
