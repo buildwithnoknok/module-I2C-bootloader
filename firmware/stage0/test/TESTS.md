@@ -235,7 +235,7 @@ reached a real rig. A stage-1 release is therefore also gated by:
 `0xB1` = new version, app version unchanged, `0xB4` x100 at the app = its type, no field alert, enumeration complete. Roll
 back to 1.2.0 (`bench_dev22_s1update.py` restore) and repeat once (2 passes).
 
-**Plan X (X035 / PicoHub, only if X035 1.1.0 is wanted at all):** SWD recovery ready BEFORE step 1, a person at the clamp.
-Same-version reinstall 1.0.0 -> 1.0.0 x5 first, then 1.0.0 -> 1.1.0 -> restore x5 per power topology, log J1 V/I. On any
+**Plan X (X035 / PicoHub, for any future X035 stage-1 release):** SWD recovery ready BEFORE step 1, a person at the clamp.
+Same-version reinstall x5 first, then released -> new -> restore x5 per power topology, log J1 V/I. On any
 failure STOP, do not mass-erase before reading the option bytes and probing 0x09 / 0x7E / 0x7F. Pass: 10/10 installs, no
 read-protection change. Background: DEV-317.

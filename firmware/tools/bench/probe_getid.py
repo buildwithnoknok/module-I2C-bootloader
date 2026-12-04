@@ -3,7 +3,7 @@
 #
 # probe_getid.py - Pico (pico.py run): 0xB4 GET_ID check (ADR-005, DEV-21 / DEV-22).
 # Reads the 10-byte identity [UID x8][TYPE][CRC8] N times from:
-#   - a module parked in its stage-1 bootloader at 0x7E (stage-1 V003 >= 1.3.0, X035 >= 1.1.0)
+#   - a module parked in its stage-1 bootloader at 0x7E (stage-1 V003 >= 1.3.0; the X035 stage-1 has no 0xB4)
 #   - every module the Conductor enumerates (apps from DEV-21 on)
 # and checks CRC-8 (poly 0x07), that the UID equals the enumeration UID / 0xB3 UID, and that
 # the type is stable. Prints one PASS/FAIL line per address. N = first line below.

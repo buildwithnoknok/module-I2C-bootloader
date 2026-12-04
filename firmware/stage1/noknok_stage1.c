@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (c) noknok
  *
- * noknok Stage-1  v1.3.0 (CH32V003) / v1.1.0 (CH32X035)   |  Stack: cnlohr/ch32fun
+ * noknok Stage-1  v1.3.0 (CH32V003) / v1.0.0 (CH32X035)   |  Stack: cnlohr/ch32fun
  * ============================================================================
  * The real bootloader: re-flashes a module's APPLICATION over I2C, exactly as
  * the monolithic bootloader always did. What is new (DEV-31) is that stage-1 is
@@ -34,15 +34,15 @@
  *     [0x05]                              BOOT (app, or reset to apply stage-1)
  *     [0xB1]                              GET_VERSION -> next read gives 5 bytes
  *     [0xB3]                              GET_UID -> next read gives the 8-byte chip UID
- *     [0xB4]                              GET_ID  -> next read gives [UID x8][TYPE][CRC8]
+ *     [0xB4]                              GET_ID  -> next read gives [UID x8][TYPE][CRC8] (V003 only)
  *   Master READ:  [state, last_error], 5 version bytes after 0xB1, 8 UID bytes after 0xB3,
- *                 10 identity bytes after 0xB4 (ADR-005, V003 1.3.0 / X035 1.1.0).
+ *                 10 identity bytes after 0xB4 (ADR-005, V003 1.3.0).
  *
- * -- Module type (ADR-005, DEV-22) ------------------------------------------
+ * -- Module type (ADR-005, DEV-22; V003 only, see S1_IDENTITY) ---------------
  * A parked module must be able to say WHAT it is, so the brain can push the
  * right app even if it never enumerated on that brain. The type is word 3 of
  * the metadata page. VERIFY writes it together with magic/len/crc (from the
- * app header, or the port's fixed type). ERASE wipes the metadata page on
+ * app header). ERASE wipes the metadata page on
  * purpose, so it remembers the type in RAM first and programs ONLY the type
  * word back: the magic stays blank, a half-loaded image is never booted.
  * Known window: a power cut between the last erase and that one page program
@@ -110,7 +110,7 @@
 #define S1_VERSION_MAJOR    1
 #endif
 #ifndef S1_VERSION_MINOR
-#define S1_VERSION_MINOR    1   /* X035 1.1.0: 0xB4 GET_ID + type in the metadata (DEV-22). 1.0.0: first release (DEV-124) */
+#define S1_VERSION_MINOR    0   /* X035 1.0.0: first release (DEV-124). 1.1.0 was dropped (DEV-317) */
 #endif
 #ifndef S1_VERSION_PATCH
 #define S1_VERSION_PATCH    0
@@ -125,6 +125,14 @@
 #ifndef S1_VERSION_PATCH
 #define S1_VERSION_PATCH    0
 #endif
+#endif
+
+/* ADR-005 identity (0xB4 GET_ID, module type in the metadata kept across ERASE;
+ * DEV-22): only ports whose app header carries a type word, i.e. the V003
+ * (stage-1 1.3.0). The X035 has none: its 1.1.0 with a fixed type 0x07 was
+ * dropped (DEV-317), so the X035 build compiles to the released 1.0.0. */
+#if defined(BL_APP_HDR_TYPE)
+#define S1_IDENTITY
 #endif
 
 /* Flash layout (flash-controller alias 0x08000000) */
@@ -302,18 +310,24 @@ static volatile uint8_t  pend_boot   = 0;
 static volatile uint8_t  rx_buf[RX_BUF_SIZE];
 static volatile uint8_t  rx_len = 0;
 
+#if defined(S1_IDENTITY)
 static volatile uint8_t  tx_buf[10];
+#else
+static volatile uint8_t  tx_buf[8];
+#endif
 static volatile uint8_t  tx_idx = 0;
 static volatile uint8_t  tx_len = 2;   /* 2 = [state,err]; 5 after GET_VERSION; 8 after GET_UID; 10 after GET_ID */
 static volatile uint8_t  version_pending = 0;
 static volatile uint8_t  uid_pending     = 0; /* set in ISR on 0xB3; next read returns the UID */
+#if defined(S1_IDENTITY)
 static volatile uint8_t  id_pending      = 0; /* set in ISR on 0xB4; next read returns the identity */
 
 /* Module type this module reports in 0xB4 (ADR-005). Kept in RAM so the ISR
  * never reads flash: set at flash-mode start from the metadata, updated by
  * VERIFY, and deliberately KEPT across ERASE (that is the point). */
 static volatile uint8_t  mod_type = 0;
-static uint8_t           xfer     = 0; /* LED: a transfer is in progress     */
+static uint8_t           xfer     = 0; /* V3 LED: a transfer is in progress  */
+#endif
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * CRC32  (standard zlib: poly 0xEDB88320, init 0xFFFFFFFF, final XOR)
@@ -330,6 +344,7 @@ static uint32_t crc32_buf(const uint8_t *data, uint32_t len)
     return ~crc;
 }
 
+#if defined(S1_IDENTITY)
 /* CRC-8 (poly 0x07, init 0) - the same checksum every module app puts on its
  * 0x7F enumeration reply, so 0xB4 here is byte-for-byte the same format. */
 static uint8_t crc8(const volatile uint8_t *data, uint8_t len)
@@ -342,6 +357,7 @@ static uint8_t crc8(const volatile uint8_t *data, uint8_t len)
     }
     return crc;
 }
+#endif
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * FLASH
@@ -403,14 +419,20 @@ static void flash_program_page(uint32_t addr, const uint32_t *words)
     FLASH->CTLR  = 0;
 }
 
+#if defined(S1_IDENTITY)
 static void flash_write_meta(uint32_t app_len, uint32_t app_crc, uint32_t type)
+#else
+static void flash_write_meta(uint32_t app_len, uint32_t app_crc)
+#endif
 {
     uint32_t words[FPAGE_WORDS];
     memset(words, 0xFF, sizeof(words));
     words[0] = META_MAGIC;
     words[1] = app_len;
     words[2] = app_crc;
+#if defined(S1_IDENTITY)
     words[3] = type;                    /* ADR-005: survives in 0xB4 */
+#endif
 #if defined(BL_META_ERASE_1K)
     flash_erase_1k(BL_META_ERASE_1K);   /* V003: the 1 KB sector (see port) */
 #else
@@ -451,25 +473,21 @@ static int app_is_valid(void)
     return (crc == META->app_crc32);
 }
 
+#if defined(S1_IDENTITY)
 /* The type this module last had installed (ADR-005): metadata word 3; for
  * metadata written by stage-1 <= 1.2.0 (word 3 blank) the installed app's
- * header (DEV-21 apps carry it); else the port's fixed type, else 0. */
+ * header (DEV-21 apps carry it); else 0. */
 static uint8_t known_type(void)
 {
     uint32_t t = META->type;
     if (t <= 0xFFU) return (uint8_t)t;
-#if defined(BL_APP_HDR_TYPE)
     const volatile app_hdr_t *a = (const volatile app_hdr_t *)(APP_BASE_FLASH + HDR_OFFSET);
     if (a->magic == APP_HDR_MAGIC && a->target == APP_TARGET &&
         a->layout == HDR_LAYOUT && a->type <= 0xFFU)
         return (uint8_t)a->type;
-#endif
-#if defined(BL_FIXED_TYPE)
-    return BL_FIXED_TYPE;
-#else
     return 0;
-#endif
 }
+#endif
 
 static int stage1_update_pending(void)
 {
@@ -578,6 +596,7 @@ void I2C1_EV_IRQHandler(void)
                  * out 0x00 here (TXE pads past tx_len), so 0 = "did not say". */
                 tx_buf[4] = (uint8_t)stage1_hdr.layout;
                 tx_len    = 5;
+#if defined(S1_IDENTITY)
             } else if (id_pending) {
                 /* ADR-005: the same 10 bytes an app sends at 0x7F during
                  * enumeration, with the type remembered across ERASE. */
@@ -586,6 +605,7 @@ void I2C1_EV_IRQHandler(void)
                 tx_buf[8] = mod_type;
                 tx_buf[9] = crc8(tx_buf, 9);
                 tx_len    = 10;
+#endif
             } else if (uid_pending) {
                 /* Same 8 bytes, same order, as the app's enumeration reply —
                  * so the host can match a module parked here to the type it
@@ -644,9 +664,11 @@ void I2C1_EV_IRQHandler(void)
             case CMD_GET_UID:
                 uid_pending = 1;
                 break;
+#if defined(S1_IDENTITY)
             case CMD_GET_ID:
                 id_pending = 1;     /* latched here, never via the main loop */
                 break;
+#endif
             default:
                 break;
             }
@@ -722,15 +744,17 @@ static void do_write_chunk(void)
 }
 #endif
 
-/* ERASE (DEV-22): the erase loop wipes the whole app region, the control block
- * and the metadata page (APP_ERASE_LEN runs to the end of flash, on purpose).
- * The module type is in RAM (mod_type), so afterwards program ONLY the type
- * word back into the blank metadata page. The magic stays 0xFFFFFFFF, so
- * app_is_valid() is false until VERIFY: a half-loaded image never boots. */
+/* ERASE: the erase loop wipes the whole app region, the control block and the
+ * metadata page (APP_ERASE_LEN runs to the end of flash, on purpose).
+ * S1_IDENTITY (DEV-22): the module type is in RAM (mod_type), so afterwards
+ * program ONLY the type word back into the blank metadata page. The magic stays
+ * 0xFFFFFFFF, so app_is_valid() is false until VERIFY: a half-loaded image
+ * never boots. */
 static void do_erase(void)
 {
     page_forget();
     flash_erase_app();
+#if defined(S1_IDENTITY)
     if (mod_type) {
         uint32_t words[FPAGE_WORDS];
         memset(words, 0xFF, sizeof(words));
@@ -738,6 +762,7 @@ static void do_erase(void)
         flash_program_page(META_FLASH, words);
     }
     xfer     = 1;
+#endif
     bl_state = ST_READY;
 }
 
@@ -770,27 +795,34 @@ static void do_verify(void)
      * flash mode and the host can push the right one. */
     const volatile app_hdr_t *a =
         (const volatile app_hdr_t *)(APP_BASE_FLASH + HDR_OFFSET);
-    int has_hdr = (len >= HDR_OFFSET + APP_HDR_LEN) && a->magic == APP_HDR_MAGIC;
 #if defined(BL_TARGET)
-    if (!has_hdr) { bl_state = ST_ERROR; last_error = ERR_WRONG_APP; return; }   /* X035: mandatory */
-#endif
+    /* X035: the header is mandatory. */
+    if (len < HDR_OFFSET + APP_HDR_LEN || a->magic != APP_HDR_MAGIC ||
+        a->target != APP_TARGET || a->layout != HDR_LAYOUT) {
+        bl_state = ST_ERROR; last_error = ERR_WRONG_APP; return;
+    }
+#else
+    /* V003 (DEV-21): optional; a header for another chip or layout is refused. */
+    int has_hdr = (len >= HDR_OFFSET + APP_HDR_LEN) && a->magic == APP_HDR_MAGIC;
     if (has_hdr && (a->target != APP_TARGET || a->layout != HDR_LAYOUT)) {
         bl_state = ST_ERROR; last_error = ERR_WRONG_APP; return;
     }
-
-    uint8_t type = 0;                     /* V003 app without a header: type 0 */
-#if defined(BL_APP_HDR_TYPE)
-    if (has_hdr && a->type <= 0xFFU) type = (uint8_t)a->type;
 #endif
-#if defined(BL_FIXED_TYPE)
-    type = BL_FIXED_TYPE;
+
+#if defined(S1_IDENTITY)
+    uint8_t type = 0;                     /* V003 app without a header: type 0 */
+    if (has_hdr && a->type <= 0xFFU) type = (uint8_t)a->type;
 #endif
 
     uint32_t crc = (uint32_t)rx_buf[5] | ((uint32_t)rx_buf[6] << 8) |
                    ((uint32_t)rx_buf[7] << 16) | ((uint32_t)rx_buf[8] << 24);
+#if defined(S1_IDENTITY)
     flash_write_meta(len, crc, type);
     mod_type = type;
     xfer     = 0;
+#else
+    flash_write_meta(len, crc);
+#endif
     APP_ATTEMPT_CELL = 0;         /* a freshly installed app gets a clean slate */
     bl_state = ST_READY;
 }
@@ -862,7 +894,9 @@ int main(void)
     RCC->RSTSCKR = cause | RCC_RMVF;
 #endif
     flash_unlock();
+#if defined(S1_IDENTITY)
     mod_type = known_type();
+#endif
 #if !defined(BL_SWD_WINDOW_TICKS)
     led_init();                           /* V3 ports: only after the SWD window */
 #endif
@@ -876,7 +910,11 @@ int main(void)
 
     __enable_irq();
 
-    uint32_t led_tick = SysTick->CNT;
+#if defined(BL_TARGET)
+    uint32_t led_tick = 0;                /* X035: as released in 1.0.0 */
+#else
+    uint32_t led_tick = SysTick->CNT;     /* V003: the SWD window starts now */
+#endif
 #if defined(BL_SWD_WINDOW_TICKS)
     uint8_t  led_live = 0;                /* 0 = still in the SWD window */
     uint8_t  slot     = 0;

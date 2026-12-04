@@ -9,42 +9,30 @@ Stage-0 is frozen at manufacture; stage-1 is field-updatable (DEV-31). Versions 
 what `0xB1 GET_VERSION` at `0x7E` reports. There is no rollback: every stage-1 release is
 gated by `firmware/stage0/test/regress_all.sh`.
 
-## Stage-1 V003 1.3.0 + X035 1.1.0 - 2026-11-20 (DEV-22) - NOT SERVED (withdrawn 2 Dec 2026, DEV-316 / DEV-317)
+## Source cleanup - 2026-12-04 (DEV-317)
 
-**Status: written and bench-tested, but NOT released.** Both stage-1 builds went out with the v1.5.0 merge on
-2 Dec 2026 and were rolled back the same morning (PR #2, 4b7ba29) after the first brain-driven stage-1 pass on
-real hardware failed on 4 of 6 modules. What is served today is **V003 stage-1 1.2.0** (2984 B, crc32 5b0f52d3)
-and **X035 stage-1 1.0.0** (3392 B, crc32 febe532f). Neither answers `0xB4` at `0x7E`. The three V003
-modules were never touched (they stayed on 1.2.0 with their apps); the one PicoHub on the gate rig went silent and
-needs SWD recovery. Only that gate rig is known to have run the pass before the rollback.
+- X035 stage-1 1.1.0 was dropped (never served): the `0xB4`/module-type code now builds for the V003 only
+  (`S1_IDENTITY`), so the X035 source builds the released 1.0.0 again. No binary changed. Breaking: no.
 
-**Why (two separate causes):**
-- **V003 (3 modules failed, DEV-316): a brain bug, not a bootloader bug.** The brain's daily stage-1 pass sent the
-  `0xB0` to I2C bus A for modules that sit on bus B, so the bootloader never appeared at `0x7E`. Fixed in
-  brain-Pico (branch `dev-316-stage1-bus-b`, code 0.56 / noknok.py 1.34), host-tested; not yet on any brain.
-- **X035 / PicoHub power manager (1 module failed, DEV-317): cause not found.** The transfer and VERIFY were accepted,
-  then the new stage-1 never answered. Open, needs a bench session with SWD recovery ready. The only thing
-  1.1.0 adds for the X035 is `0xB4` with the fixed type `0x07`, which the brain already knows, so it is dropped for now.
+## Stage-1 V003 1.3.0 - 2026-11-20 (DEV-22) - NOT SERVED YET
 
-**Where the bits are:** source and docs stay in this repo. The 1.3.0 / 1.1.0 binaries (V003 3504 B crc32 cde28f51,
-X035 3672 B crc32 e3aaf47c) are in commit `e2fae9c` (`git show e2fae9c:firmware/bin/noknok_stage1.bin`); `firmware/bin/`
-on main holds the served 1.2.0 / 1.0.0 builds. Do not point an index at them before the conditions below are met.
+**Status: written and bench-tested, but NOT released.** It went out with the v1.5.0 merge on 2 Dec 2026 and was
+rolled back the same morning (PR #2, 4b7ba29): the brain's daily stage-1 pass sent the `0xB0` to I2C bus A for
+modules that sit on bus B, so the bootloader never appeared at `0x7E` (a brain bug, DEV-316, fixed in brain code
+0.56 / noknok.py 1.34). The modules were never touched. What is served today is **V003 stage-1 1.2.0**
+(2984 B, crc32 5b0f52d3); it does not answer `0xB4` at `0x7E`.
 
-**Republish conditions:**
-1. **V003 1.3.0:** the fixed brain (code 0.56 / noknok.py 1.34 or later) is on every brain (brains update themselves
-   over the air; a brain on 0.55 would fail every bus-B module again, harmlessly but with a daily field alert),
-   AND the hardware plan V (brain-driven stage-1 pass, modules on bus A and bus B, two passes, 0xB1 = 1.3.0, app
-   unchanged, 0xB4 x100 = type) passes. Planned for system v1.6.0.
-2. **X035 1.1.0:** NOT planned. Only after DEV-317 is understood and a plan X run (10/10 installs, SWD recovery ready)
-   passes on a PicoHub. Until then the brain's registry has no CH32X035 stage-1 entry.
+**Where the bits are:** the 1.3.0 binary (3504 B, crc32 cde28f51) is in commit `e2fae9c`
+(`git show e2fae9c:firmware/bin/noknok_stage1.bin`); `firmware/bin/` on main holds the served 1.2.0.
 
-The text below describes the withdrawn builds.
+**Republish condition:** the fixed brain (code 0.56 / noknok.py 1.34 or later) is on every brain, AND the hardware
+plan V (brain-driven stage-1 pass, modules on bus A and bus B, two passes, 0xB1 = 1.3.0, app unchanged, 0xB4 x100
+= type) passes. Planned for system v1.6.0.
 
 - **`0xB4 GET_ID` (ADR-005)** at `0x7E`: next read = `[UID x8][TYPE][CRC8]`, the same 10 bytes
   as an app's 0x7F enumeration reply; latched in the ISR at STOP like `0xB1`/`0xB3`.
-- **Module type in the metadata page** (word 3). VERIFY writes it from the app header (V003:
-  `{"NKA1","V003",2,version,type}` at app base + 0x100, DEV-21) or the fixed type (X035:
-  0x07). ERASE keeps it: it programs only the type word back into the blank metadata page,
+- **Module type in the metadata page** (word 3). VERIFY writes it from the app header
+  (`{"NKA1","V003",2,version,type}` at app base + 0x100, DEV-21). ERASE keeps it: it programs only the type word back into the blank metadata page,
   the magic stays blank, a half-loaded image never boots. Survives a stage-1 self-update too.
 - **V003 app header check (tolerant):** no header = installs as before with type 0; a header
   for another chip or layout = error 9 (no metadata written).
@@ -56,11 +44,11 @@ The text below describes the withdrawn builds.
   `bootloader-update.md` section 3). After an OTA the app starts with SDI already off (stage-1 sat in flash mode past
   the window); SWD then needs a power cycle (kept as built). Test builds: `-DBL_V3_OFF` keeps the old
   LED and never disables SDI (the regression scripts read flash over SWD in flash mode).
-- `mk_full.py` writes the type word into the metadata (from the app header; X035 0x07).
+- `mk_full.py` writes the type word into the metadata (from the app header).
 - A valid-boot window variant (0.5 s, then SDI off in stage-1) was built and bench-run 22 Nov (`bench_dev22_validboot.py` 11/11: I2C install, 5 cold boots, I2C restore) and then reverted by decision; the script stays as a generic stage-1 install/cold-boot/restore check.
-- Bench 20 Nov 2026 (cellar rig, bench toolchain; main 1.2.0 / X035 1.0.0 rebuild byte-identical; release sizes V003 3504 B, X035 3672 B): identity 10/10, self-update 8/8, X035 8/8 PASS (`firmware/tools/bench/`). V3: SWD works while an app runs, fails after the window in flash mode, attaches inside the window after a power cut. Found: after an OTA (stage-1 sat in flash mode > 2 s) the app is started with SDI already off, so SWD needs a power cycle until the next power-up. LED patterns not yet checked by eye; M/L-tier scripts not run (they need the LED Button on the clamp).
+- Bench 20 Nov 2026 (cellar rig, bench toolchain; main 1.2.0 / X035 1.0.0 rebuild byte-identical; release size V003 3504 B): identity 10/10, self-update 8/8 PASS (`firmware/tools/bench/`). V3: SWD works while an app runs, fails after the window in flash mode, attaches inside the window after a power cut. Found: after an OTA (stage-1 sat in flash mode > 2 s) the app is started with SDI already off, so SWD needs a power cycle until the next power-up. LED patterns not yet checked by eye; M/L-tier scripts not run (they need the LED Button on the clamp).
 - Size (agent-hq gcc 14.2, ch32fun 95030fd, not the release toolchain): V003 3516 B of 4096
-  (+520 B on that toolchain's 2996 B baseline), X035 3680 B of 4096 (+280 B). Breaking: no
+  (+520 B on that toolchain's 2996 B baseline). Breaking: no
   (layouts, `0xB1`, `0xB3` and the update protocol unchanged). Not tested on hardware yet.
 
 ## Test tooling - 2026-11-17 (DEV-77)

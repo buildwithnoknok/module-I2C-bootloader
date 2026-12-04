@@ -42,12 +42,10 @@ crc = zlib.crc32(app) & 0xffffffff
 img[META_OFF:META_OFF + 12] = struct.pack('<III', META_MAGIC, len(app), crc)
 # Module type, metadata word 3 (ADR-005, DEV-22): what stage-1 VERIFY would write.
 # V003: word 4 of the app header {"NKA1","V003",2,version,type} at +0x100 (DEV-21
-# apps); X035: the PicoHub's fixed type 0x07. No header = leave it blank, which
-# stage-1 >= 1.3.0 reports as type 0 (and <= 1.2.0 ignores the word anyway).
+# apps). No header = leave it blank, which stage-1 >= 1.3.0 reports as type 0
+# (and <= 1.2.0 ignores the word anyway). X035: always blank (its stage-1 has no type).
 mtype = None
-if chip == 'x035':
-    mtype = 0x07
-elif len(app) >= 0x100 + 20:
+if chip != 'x035' and len(app) >= 0x100 + 20:
     magic, target, layout, _ver, t = struct.unpack_from('<5I', app, 0x100)
     if magic == 0x31414B4E and target == 0x33303056 and layout == 2 and t <= 0xFF:
         mtype = t
