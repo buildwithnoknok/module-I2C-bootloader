@@ -9,9 +9,21 @@ Stage-0 is frozen at manufacture; stage-1 is field-updatable (DEV-31). Versions 
 what `0xB1 GET_VERSION` at `0x7E` reports. There is no rollback: every stage-1 release is
 gated by `firmware/stage0/test/regress_all.sh`.
 
-## Stage-1 V003 1.3.0 + X035 1.1.0 - 2026-11-20 (DEV-22) - NOT SERVED (withdrawn 2 Dec 2026, DEV-316 / DEV-317)
+## Stage-1 V003 1.3.0 - republished 2026-12-04 (DEV-318, system v1.6.0)
 
-**Status: written and bench-tested, but NOT released.** Both stage-1 builds went out with the v1.5.0 merge on
+- `firmware/index.json` serves **V003 stage-1 1.3.0** again (3504 B, crc32 cde28f51, the same binary as `e2fae9c`,
+  no rebuild). Content as described in the DEV-22 entry below. Breaking: no.
+- **X035 stage-1 stays 1.0.0** (1.1.0 remains unpublished; `index_x035.json` unchanged, the registry has no CH32X035
+  stage-1 entry).
+- **Brains older than code 0.56 (noknok.py 1.34):** they send the `0xB0` for a bus-B module to bus A, so every
+  module on I2C bus B fails its stage-1 update with "bootloader did not appear at 0x7E". Harmless: the module
+  stays on 1.2.0 with its app running, but the brain raises one field alert per day. Modules on bus A update fine.
+  Fix: flash a released brain image with code 0.56 or later (system v1.6.0); the next daily pass then updates the
+  bus-B modules. Only a few brains are in the field (decision 4 Dec 2026), so there is no brain-first gate.
+
+## Stage-1 V003 1.3.0 + X035 1.1.0 - 2026-11-20 (DEV-22) - withdrawn 2 Dec 2026 (DEV-316 / DEV-317); V003 1.3.0 republished 4 Dec (above)
+
+**Status (history): written and bench-tested, rolled back on 2 Dec.** Both stage-1 builds went out with the v1.5.0 merge on
 2 Dec 2026 and were rolled back the same morning (PR #2, 4b7ba29) after the first brain-driven stage-1 pass on
 real hardware failed on 4 of 6 modules. What is served today is **V003 stage-1 1.2.0** (2984 B, crc32 5b0f52d3)
 and **X035 stage-1 1.0.0** (3392 B, crc32 febe532f). Neither answers `0xB4` at `0x7E`. The three V003

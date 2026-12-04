@@ -13,10 +13,11 @@ Bootloader — Design & Process (PoC v2 Step 4)".
 > power-loss-mid-flash recovery all pass, with the buzzer and knob daisy-chained on the
 > same bus. The buzzer and knob applications are relinked for the bootloader as well.
 >
-> **Released stage-1 today: V003 1.2.0, X035 1.0.0.** Stage-1 V003 1.3.0 / X035 1.1.0 (DEV-22: `0xB4` at `0x7E`, module type in
-> the metadata, new status LED behaviour) are built and in this repo's source but **not served**: withdrawn from
-> system v1.5.0 (DEV-316 / DEV-317), see the [CHANGELOG](CHANGELOG.md). Where this README names 1.3.0 / 1.1.0, it
-> describes that planned, unreleased version.
+> **Released stage-1 today: V003 1.3.0, X035 1.0.0.** V003 1.3.0 (DEV-22: `0xB4` at `0x7E`, module type in the
+> metadata, new status LED behaviour) is served again since 4 Dec 2026 (DEV-318, system v1.6.0). It needs a brain
+> with code 0.56 or later to update modules on I2C bus B (older brains leave them on 1.2.0, see the
+> [CHANGELOG](CHANGELOG.md)). X035 1.1.0 is built but **not served** (DEV-317); where this README names 1.1.0, it
+> describes that unreleased version.
 
 > **Stage-0 / stage-1 split (Sep 2026, DEV-31):** built and SWD-bench-validated — 4/4
 > tests, including recovery from a deliberately half-written stage-1. Stage-0 is 704 B
@@ -85,10 +86,10 @@ boot-attempt counters and the boot decision are **one shared core** (`stage0/nok
 | Control block / metadata | `0x3F80` / `0x3FC0` | `0xF400` / `0xF500` |
 | No-init RAM cells | `0x200007F0` | `0x20004FF0` |
 | Stage-1 header | base + `0x100`, 16 B | base + `0x200`, 20 B (+ target `X035`) |
-| App header required | optional, planned for 1.3.0 (not released): `NKA1`, target `V003`, layout 2, version, **type** (20 B) at app base + `0x100`; no header = installs with type 0; a header naming another chip/layout = VERIFY error **9** | yes: `NKA1`, target `X035`, layout 3 at app base + `0x200`, else VERIFY error **9** |
-| Module type for `0xB4` (metadata word 3) | from the app header (planned 1.3.0, not released) | fixed `0x07` (planned 1.1.0, withdrawn) |
+| App header required | optional since 1.3.0: `NKA1`, target `V003`, layout 2, version, **type** (20 B) at app base + `0x100`; no header = installs with type 0; a header naming another chip/layout = VERIFY error **9** | yes: `NKA1`, target `X035`, layout 3 at app base + `0x200`, else VERIFY error **9** |
+| Module type for `0xB4` (metadata word 3) | from the app header (1.3.0) | fixed `0x07` (planned 1.1.0, withdrawn) |
 | I²C pins | PC1/PC2 | PC16/PC17 (I2C1 remap), bus A of the PicoHub |
-| Status LED in flash mode | PD1: planned 1.3.0 (not released): untouched for a ~2 s SWD window, then SDI disabled and per-state patterns (double blink = waiting, 1 Hz = transfer, 5 Hz = error); 1.2.0 ~3 Hz | PB12 (D4), 1 Hz |
+| Status LED in flash mode | PD1: 1.3.0: untouched for a ~2 s SWD window, then SDI disabled and per-state patterns (double blink = waiting, 1 Hz = transfer, 5 Hz = error); 1.2.0 ~3 Hz | PB12 (D4), 1 Hz |
 | Watchdog armed before the app | ~2 s (LSI /64, 4095) | ~2 s (46.9 kHz /64, 1465) |
 | Reset flags | stage-1 reads and clears them | stage-1 leaves them for the app (cold vs warm start); clears them only in flash mode |
 
@@ -135,7 +136,7 @@ in stage-0's halt state.
 | `0x06` VERIFY_STAGE1 | write | `[len(4 LE), crc32(4 LE)]` | **stage-1 only.** CRC-check the staged stage-1; on match, arm stage-0. |
 | `0xB1` GET_VERSION | write, then read | → `[proto, major, minor, patch, layout]` | **stage-1 only.** Bootloader version **+ flash layout id** (5th byte, since v1.2.0 — apps answer 4 bytes; a pre-1.2.0 stage-1 clocks out `0x00` there). |
 | `0xB3` GET_UID | write, then read | → 8-byte chip UID | **stage-1 only.** Same bytes/order as the enumeration reply — lets the Conductor identify a module parked here. |
-| `0xB4` GET_ID | write, then read | → `[UID x8][TYPE][CRC8]` | ADR-005. **Not answered by the released stage-1 (V003 1.2.0 / X035 1.0.0)**; planned for V003 1.3.0 (X035 1.1.0 withdrawn). The apps answer it (DEV-21). Exactly the 0x7F enumeration reply. TYPE = metadata word 3: written by VERIFY, kept across ERASE (only the type word is programmed back, the magic stays blank), so a module parked mid-update still says what it is. `0` = unknown (metadata from stage-1 <= 1.2.0 and an app without header, or a power cut in the ms between the last erase and the type write). |
+| `0xB4` GET_ID | write, then read | → `[UID x8][TYPE][CRC8]` | ADR-005. Answered by V003 stage-1 1.3.0; **not by V003 1.2.0 or the served X035 1.0.0** (X035 1.1.0 withdrawn). The apps answer it (DEV-21). Exactly the 0x7F enumeration reply. TYPE = metadata word 3: written by VERIFY, kept across ERASE (only the type word is programmed back, the magic stays blank), so a module parked mid-update still says what it is. `0` = unknown (metadata from stage-1 <= 1.2.0 and an app without header, or a power cut in the ms between the last erase and the type write). |
 
 **A stage-1 update is the same transfer as an application update** — same `ERASE`, same
 `WRITE_CHUNK`, same staging area (the app region). Only the closing command differs:
