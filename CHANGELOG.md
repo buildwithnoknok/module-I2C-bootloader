@@ -9,7 +9,16 @@ Stage-0 is frozen at manufacture; stage-1 is field-updatable (DEV-31). Versions 
 what `0xB1 GET_VERSION` at `0x7E` reports. There is no rollback: every stage-1 release is
 gated by `firmware/stage0/test/regress_all.sh`.
 
-## Stage-1 V003 1.3.0 - republished 2026-12-04 (DEV-318, system v1.6.0)
+## Stage-1 V003 rolled back to 1.2.0 - 2026-12-08 (DEV-318 gate open)
+
+- `firmware/index.json` serves **V003 stage-1 1.2.0** again (2984 B, crc32 5b0f52d3, the binary from `4b7ba29`).
+- Why: on a field brain (code 0.59, so the DEV-316 bus-B fix is in) the daily pass updated a noknok Display and a
+  noknok LED Button from 1.2.0 to 1.3.0 and **both went fully silent** (no app, nothing at `0x7E`, also after a
+  cold rail power cycle). SWD recovery and root cause on the bench: new DEV bug, linked to DEV-318 / DEV-317.
+- Modules already on 1.3.0 that still answer are not downgraded (the brain only updates upwards).
+- 1.3.0 source and its binary stay in git history (`e2fae9c`); not served until the bug is closed.
+
+## Stage-1 V003 1.3.0 - republished 2026-12-04 (DEV-318, system v1.6.0) - rolled back 8 Dec (above)
 
 - `firmware/index.json` serves **V003 stage-1 1.3.0** again (3504 B, crc32 cde28f51, the same binary as `e2fae9c`,
   no rebuild). Content as described in the DEV-22 entry below. Breaking: no.
