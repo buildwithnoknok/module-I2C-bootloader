@@ -95,5 +95,18 @@ rep("    else if (cmd == CMD_ENTER_BOOTLOADER)\n    {",
     "    else if (cmd == 0xE0) { build_report(); rpt_pending = 1; }\n"
     "    else if (cmd == 0xE1 && rx_len >= 3) ob_rewrite(0x5AA5, ((uint32_t)rx_buf[1] << 8) | rx_buf[2]);\n"
     "    else if (cmd == 0xE2 && rx_len >= 3) ob_rewrite(0x00FF, ((uint32_t)rx_buf[1] << 8) | rx_buf[2]);\n"
+    "    else if (cmd == 0xE3 && rx_len >= 3 && !(FLASH->OBR & FLASH_OBR_RDPRT)) ob_restore_default();\n"
     "    else if (cmd == CMD_ENTER_BOOTLOADER)\n    {")
+# 0xE3: write the known-good option bytes (a55a f708 ff00 ff00 ff00 ff00) - ONLY when the chip is unprotected
+rep("/* ===== end test code ===== */",
+    "static void ob_restore_default(void)\n{\n"
+    "    FLASH->KEYR = 0x45670123; FLASH->KEYR = 0xCDEF89AB;\n"
+    "    FLASH->OBKEYR = 0x45670123; FLASH->OBKEYR = 0xCDEF89AB;\n"
+    "    FLASH->CTLR |= FLASH_CTLR_OPTWRE;\n"
+    "    FLASH->CTLR |= FLASH_CTLR_OPTER; FLASH->CTLR |= FLASH_CTLR_STRT; t_op_err = fl_wait();\n"
+    "    FLASH->CTLR &= ~FLASH_CTLR_OPTER; FLASH->CTLR |= FLASH_CTLR_OPTPG;\n"
+    "    OB->RDPR = 0x5AA5; fl_wait(); OB->USER = 0x08F7; fl_wait(); OB->Data0 = 0x00FF; fl_wait();\n"
+    "    OB->Data1 = 0x00FF; fl_wait(); OB->WRPR0 = 0x00FF; fl_wait(); OB->WRPR1 = 0x00FF; fl_wait();\n"
+    "    FLASH->CTLR &= ~FLASH_CTLR_OPTPG; FLASH->CTLR &= ~FLASH_CTLR_OPTWRE; FLASH->CTLR |= FLASH_CTLR_LOCK;\n"
+    "    t_op_stage = 5;\n}\n/* ===== end test code ===== */")
 open(sys.argv[2], "w").write(src)

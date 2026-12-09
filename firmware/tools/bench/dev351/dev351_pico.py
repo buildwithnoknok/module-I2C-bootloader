@@ -100,6 +100,11 @@ elif STEP in ("clear", "set"):
         raise SystemExit  # host script does the plug cycle right after
     time.sleep(gap / 1000 + 0.3)
     show("after", report(m.address))
+elif STEP == "fixob":                       # 0xE3: known-good option bytes, refused by the app if protected
+    show("before", report(m.address))
+    send(m.address, [0xE3, 0, 0])
+    time.sleep(0.5)
+    show("after", report(m.address))
 elif STEP == "cycle":                       # real power cut of the module's bus through the PicoHub
     ms = int(ARGS[0]) if ARGS else 1000
     hub = c.picohub
