@@ -280,6 +280,106 @@ For bench debugging or a guaranteed-working unit, build the application as a nor
 - The bootloader never erases or writes its own region, so option 1 is always
   available as long as the SWIO header is reachable.
 
+### 4. Runbook: a module went silent after an update (SWD restore)
+
+For CH32V003 modules (buzzer, knob, LED Button, display). How the update path and its automatic
+recovery work: [Ecosystem software/bootloader-update.md](https://github.com/buildwithnoknok/Ecosystem/blob/main/software/bootloader-update.md);
+this runbook is the hands-on part for when only SWD is left. The result is a module in full
+layout-2 production state: stage-0 + stage-1 + app + valid metadata, written in one go.
+
+**Symptoms.** After an OTA the module no longer enumerates: nothing at `0x7F`, no bootloader
+at `0x7E`, nothing on a raw `i2c.scan()`, and a power cycle does not bring it back. The usual
+cause is a **layout mismatch**: an app linked for one flash layout was installed under a
+bootloader for the other (app base `0x1000` = layout 1, `0x1400` = layout 2, see the flash
+map). The chip is not dead. SWD can always restore it.
+
+**Diagnose (while the bootloader still answers).** `module_flasher.get_version()` in
+[brain-Pico](https://github.com/buildwithnoknok/brain-Pico) `software/module_flasher.py`
+returns `[proto, major, minor, patch, layout]`; the 5th byte (index 4) is the layout the
+installed bootloader expects. It must equal `layout` in the image's `firmware/index.json`.
+If it does not, do not OTA that image (the brain's `update_all(exclude_uids=...)` skips a
+module).
+
+**What you need.** A WCH-LinkE, a pogo clamp on the module's SWD pads (only GND and SWIO
+are needed), a Linux host with [ch32fun](https://github.com/cnlohr/ch32fun)'s `minichlink`
+at `~/dev/ch32fun/minichlink/minichlink` (the path the script uses), and from this repo
+`firmware/tools/flash_full_l2.sh`.
+
+**1. Get the full image.** Each module repo ships one, built from released parts (stage-0 +
+stage-1 + app + metadata, 16384 bytes, written at `0x08000000`):
+
+| Module | Repo | Full image |
+|---|---|---|
+| noknok Buzzer | module-I2C-buzzer | `firmware/bin/buzzer_full.bin` |
+| noknok Knob | module-I2C-knob | `firmware/bin/knob_full.bin` |
+| noknok LED Button | module-I2C-ledbutton | `firmware/bin/led_button_full.bin` |
+| noknok Display | module-I2C-1.42-display | `firmware/bin/display_full.bin` |
+
+The module repo's `firmware/full.json` lists the parts, offsets and CRCs, and its
+`tools/mk_full_image.py --check` confirms the image still matches `firmware/index.json`.
+The bootloader parts are the released `firmware/bin/` files of this repo: stage-0
+`noknok_stage0.bin` (704 B) and stage-1 `noknok_stage1.bin` (**1.2.0, 2984 B, crc32
+`5b0f52d3`**, linked at `0x0400`). Never take a `noknok_stage1.bin` from a build directory:
+build variants are linked differently.
+
+Only for an app that has no released full image (a local build): assemble one with
+`firmware/tools/build_full_l2.py --stage0 noknok_stage0.bin --stage1 noknok_stage1.bin
+--app <app>.bin --out full.bin --expect-crc <app crc32 from index.json>`.
+
+**2. Power it the right way.** Wrong power mode is the most common cause of a failed restore,
+not pad contact.
+
+| Module | minichlink flag | Power |
+|---|---|---|
+| buzzer, knob | `-3` | clamp only, the LinkE powers the board. Qwiic **unplugged** |
+| LED Button, display | `-t` | 3V3 over Qwiic (e.g. from a Pico). LinkE target power off |
+
+Never use `-3` with Qwiic power connected: two supplies on one rail make SWD fail or corrupt
+the write. The LED Button needs `-t` because its LED boost draws more than the clamp supplies.
+
+**3. Read the chip ID and work out UNIID1.** `minichlink -i` (with your `-3` or `-t`) prints
+`R32_ESIG_UNIID1`. That is the first 4 bytes of the module's I2C UID, reversed. Example: UID
+`cdabf3033cbcfc6b` -> first word `cd ab f3 03` -> UNIID1 `03f3abcd`. The script uses it as a
+gate, so it refuses to flash a different board than the one you meant.
+
+**4. Flash and verify.**
+
+```sh
+sh flash_full_l2.sh display_full.bin 03f3abcd -t
+```
+
+The script refuses if read protection is on or UNIID1 does not match, then erases, writes,
+reads all 16 KB back and compares (`READBACK OK (16384 B identical)`), and reboots.
+**The read-back compare is the only proof**: minichlink does not verify its own writes.
+
+**5. Check over I2C.** The module enumerates again at `0x7F` and `get_version()` reports
+stage-1 1.2.0, layout 2.
+
+**Reading failures.**
+
+- `READBACK MISMATCH` with the first 8 bytes right and garbage from byte 9: **wrong power
+  mode** (step 2), not contact. Change the mode, do not re-seat the clamp.
+- `marchid ffffffff` on both `-t` and `-3`: no contact, or nothing in the clamp.
+  `ffffffff` on `-t` but a clean probe on `-3`: the board just has no external power.
+- `marchid 00000000`: SWIO held low. The clamp is one pad off (SWIO on GND), or the firmware
+  drives PD1, which is both SWIO and the status LED pin. `minichlink -3 -u` (power-off unbrick,
+  whole-chip erase; Qwiic unplugged) is the escape. Apps that use PD1 for the status LED turn
+  SWD off themselves about 2 s after power-up, so connect within that window after a power-on,
+  or use `-u` ([Ecosystem bootloader-update.md section 3a](https://github.com/buildwithnoknok/Ecosystem/blob/main/software/bootloader-update.md)).
+- A new WCH-LinkE ships in ARM mode (`1a86:8012`): the first minichlink call switches it and
+  prints nothing. Run the command again.
+
+**Read protection.** `minichlink -p` clears it (and mass-erases the chip). It works only when
+minichlink owns target power (`-3`, all external power removed), and it is interactive, so
+pipe it: `echo '' | minichlink -3 -p`. The chip re-reads its option bytes only on a real
+power-on (unplug and replug), not on `-b`. In `minichlink -i`, `USER/RDPR 5aa5` = unprotected,
+`00ff` = protected.
+
+**Pads.** Some early V1 boards have castellated half-hole pads instead of SWD pogo pads. If
+probes stay intermittent with the right power mode, swap to a V2 board with pogo pads rather
+than fighting the clamp. Check the power mode first: bad pads were blamed before and turned
+out to be the power mode.
+
 ## Compatibility
 
 Generic across all noknok **CH32V003** I²C modules (Buzzer, Knob, LED Button).

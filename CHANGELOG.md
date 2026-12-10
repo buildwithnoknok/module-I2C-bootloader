@@ -9,6 +9,10 @@ Stage-0 is frozen at manufacture; stage-1 is field-updatable (DEV-31). Versions 
 what `0xB1 GET_VERSION` at `0x7E` reports. There is no rollback: every stage-1 release is
 gated by `firmware/stage0/test/regress_all.sh`.
 
+## Docs - 2026-12-10
+
+- DEV-68 - README "Recovery & SWD flashing" gets section 4, a start-to-finish SWD restore runbook for a CH32V003 module that went silent after an update: symptoms of a layout mismatch, diagnosis with `get_version()` byte 4, the per-module full images (`*_full.bin`), the power mode per module (`-3` clamp-only vs `-t` Qwiic), the UNIID1 gate with a worked example, `flash_full_l2.sh` and why its read-back compare is mandatory, reading failures (`marchid`, corruption from byte 9, PD1/SWIO, `-u`), read protection, and pads. Cross-linked with Ecosystem `software/bootloader-update.md`. Docs only, no firmware change. Breaking: no.
+
 ## Stage-1 V003 rolled back to 1.2.0 - 2026-12-08 (DEV-318 gate open)
 
 - `firmware/index.json` serves **V003 stage-1 1.2.0** again (2984 B, crc32 5b0f52d3, the binary from `4b7ba29`).
