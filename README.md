@@ -13,10 +13,8 @@ Bootloader — Design & Process (PoC v2 Step 4)".
 > power-loss-mid-flash recovery all pass, with the buzzer and knob daisy-chained on the
 > same bus. The buzzer and knob applications are relinked for the bootloader as well.
 >
-> **Released stage-1 today: V003 1.3.0, X035 1.0.0.** V003 1.3.0 (DEV-22: `0xB4` at `0x7E`, module type in the
-> metadata, new status LED behaviour) is served again since 4 Dec 2026 (DEV-318, system v1.6.0). It needs a brain
-> with code 0.56 or later to update modules on I2C bus B (older brains leave them on 1.2.0, see the
-> [CHANGELOG](CHANGELOG.md)). X035 1.1.0 is built but **not served** (DEV-317); where this README names 1.1.0, it
+> **Released stage-1 today: V003 1.2.0, X035 1.0.0.** **Rolled back 8 Dec 2026 (DEV-351): the served V003 stage-1 is 1.2.0.** A module with read protection on is bricked by a stage-1 update, so 1.3.0 stays unpublished until the protection check (DEV-359) is in place. It is not part of system v1.6.0.
+> Where this README names V003 1.3.0 or X035 1.1.0, it describes an unreleased version (X035: DEV-317).
 > describes that unreleased version.
 
 > **Stage-0 / stage-1 split (Sep 2026, DEV-31):** built and SWD-bench-validated — 4/4
